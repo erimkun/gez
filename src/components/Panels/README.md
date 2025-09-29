@@ -1,0 +1,1 @@
+Panel components: CategoryPanel, SubCategoryPanel, VenueList.
