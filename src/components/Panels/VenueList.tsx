@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import { useVenueStore } from '../../stores/venueStore';
 import type { Venue } from '../../types/venue';
 import { calculateDistance, formatDistance, calculateWalkingTime, formatWalkingTime } from '../../utils/distance';
@@ -64,6 +64,19 @@ const VenueList: React.FC<VenueListProps> = ({ venues, textColor }) => {
     };
   };
 
+  // Sort venues by proximity (nearest → farthest) when userLocation is available.
+  const sortedVenues = useMemo(() => {
+    if (!userLocation) return venues;
+    return venues
+      .slice()
+      .map(v => ({
+        venue: v,
+        dist: calculateDistance(userLocation.lat, userLocation.lng, v.coordinates[0], v.coordinates[1])
+      }))
+      .sort((a, b) => a.dist - b.dist)
+      .map(x => x.venue);
+  }, [venues, userLocation]);
+
   // Resolve text colors when panel is expanded — user requested opened texts be black like "Doğa"
   const mainColor = textColor ?? '#ffffff';
   const mutedColor = textColor
@@ -80,7 +93,7 @@ const VenueList: React.FC<VenueListProps> = ({ venues, textColor }) => {
 
   return (
     <div className="p-4 space-y-3">
-      {venues.map((venue) => {
+      {sortedVenues.map((venue) => {
         const distanceInfo = getDistanceInfo(venue);
         
         return (

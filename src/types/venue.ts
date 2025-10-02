@@ -43,25 +43,25 @@ export const CATEGORIES: Category[] = [
     id: 'eglence',
     name: 'Eğlence',
     icon: '🎮',
-    color: '#FF6B6B'
+    color: '#FF4D6D'
   },
   {
     id: 'kultur-sanat',
     name: 'Kültür-Sanat',
     icon: '🎨',
-    color: '#4ECDC4'
+    color: '#7C3AED'
   },
   {
     id: 'yemek',
     name: 'Yemek',
     icon: '🍽️',
-    color: '#45B7D1'
+    color: '#F97316'
   },
   {
     id: 'doga',
     name: 'Doğa',
     icon: '🌳',
-    color: '#96CEB4'
+    color: '#22C55E'
   }
 ];
 

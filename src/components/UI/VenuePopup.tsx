@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import type { Venue } from '../../types/venue.ts';
 import { useVenueStore } from '../../stores/venueStore';
 import { getWalkingRoute } from '../../utils/routingService';
@@ -13,6 +13,95 @@ const VenuePopup: React.FC<Props> = ({ venue, onClose }) => {
   const setRoute = useVenueStore(s => s.setRoute);
   const setRouting = useVenueStore(s => s.setRouting);
   const userLocation = useVenueStore(state => state.userLocation);
+  const [activeImageIndex, setActiveImageIndex] = useState<number | null>(null);
+  const touchStartRef = useRef<number | null>(null);
+  const touchCurrentRef = useRef<number | null>(null);
+
+  const processedImages = useMemo(() => {
+    const fallback = '/vite.svg';
+    if (!venue.images) return [];
+
+    return venue.images
+      .map((raw) => {
+        if (!raw) return null;
+        const sanitized = sanitizeRemoteImageUrl(raw);
+        if (!sanitized) return null;
+        const displaySrc = sanitized.startsWith('/')
+          ? sanitized
+          : buildProxiedImageUrl(sanitized);
+
+        return {
+          displaySrc,
+          sanitized,
+          fallback
+        };
+      })
+      .filter(Boolean) as Array<{ displaySrc: string; sanitized: string; fallback: string }>;
+  }, [venue.images]);
+
+  const totalImages = processedImages.length;
+  const viewerOpen = activeImageIndex !== null && totalImages > 0;
+
+  useEffect(() => {
+    if (totalImages === 0) {
+      setActiveImageIndex(null);
+      return;
+    }
+
+    setActiveImageIndex((prev) => {
+      if (prev === null) return prev;
+      if (prev >= totalImages) {
+        return totalImages - 1;
+      }
+      return prev;
+    });
+  }, [totalImages]);
+
+  const goToImage = (index: number) => {
+    if (totalImages === 0) return;
+    const normalized = ((index % totalImages) + totalImages) % totalImages;
+    setActiveImageIndex(normalized);
+  };
+
+  const handlePrev = () => {
+    if (!viewerOpen || totalImages <= 1 || activeImageIndex === null) return;
+    goToImage(activeImageIndex - 1);
+  };
+
+  const handleNext = () => {
+    if (!viewerOpen || totalImages <= 1 || activeImageIndex === null) return;
+    goToImage(activeImageIndex + 1);
+  };
+
+  const handleTouchStart: React.TouchEventHandler<HTMLDivElement> = (event) => {
+    if (!viewerOpen) return;
+    touchStartRef.current = event.touches[0]?.clientX ?? null;
+    touchCurrentRef.current = null;
+  };
+
+  const handleTouchMove: React.TouchEventHandler<HTMLDivElement> = (event) => {
+    if (!viewerOpen) return;
+    touchCurrentRef.current = event.touches[0]?.clientX ?? null;
+  };
+
+  const handleTouchEnd: React.TouchEventHandler<HTMLDivElement> = () => {
+    if (!viewerOpen) return;
+    const startX = touchStartRef.current;
+    const endX = touchCurrentRef.current;
+
+    if (startX !== null && endX !== null) {
+      const delta = startX - endX;
+      const threshold = 30;
+      if (delta > threshold) {
+        handleNext();
+      } else if (delta < -threshold) {
+        handlePrev();
+      }
+    }
+
+    touchStartRef.current = null;
+    touchCurrentRef.current = null;
+  };
 
   const handleDirections = async () => {
     // If no user location, notify user
@@ -49,28 +138,89 @@ const VenuePopup: React.FC<Props> = ({ venue, onClose }) => {
         </div>
       </div>
 
-      {venue.images?.length > 0 && (
-        <div className="mt-3 overflow-x-auto flex gap-2">
-          {venue.images.map((rawSrc, idx) => {
-            const fallback = '/vite.svg';
-            const sanitized = sanitizeRemoteImageUrl(rawSrc);
-            const displaySrc = sanitized.startsWith('/') ? sanitized : buildProxiedImageUrl(sanitized);
-            return (
+      {totalImages > 0 && (
+        <>
+          {viewerOpen && activeImageIndex !== null && (
+            <div
+              className="mt-3 relative"
+              onTouchStart={handleTouchStart}
+              onTouchMove={handleTouchMove}
+              onTouchEnd={handleTouchEnd}
+            >
               <img
-                key={idx}
-                src={displaySrc}
-                alt={`${venue.name} ${idx + 1}`}
-                className="h-16 w-24 object-cover rounded-md"
-                onError={(e) => {
-                  const target = e.target as HTMLImageElement;
-                  if (target.src !== fallback) {
-                    target.src = fallback;
+                src={processedImages[activeImageIndex]?.displaySrc ?? '/vite.svg'}
+                alt={`${venue.name} ${activeImageIndex + 1}`}
+                className="w-full h-48 rounded-xl object-cover"
+                onError={(event) => {
+                  const target = event.currentTarget;
+                  if (target.src !== '/vite.svg') {
+                    target.src = '/vite.svg';
                   }
                 }}
               />
-            );
-          })}
-        </div>
+
+              {totalImages > 1 && (
+                <>
+                  <button
+                    type="button"
+                    onClick={handlePrev}
+                    className="absolute inset-y-0 left-0 flex items-center justify-center w-10 text-white bg-black/40 hover:bg-black/60 transition-colors rounded-l-xl"
+                    aria-label="Önceki fotoğraf"
+                  >
+                    ‹
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleNext}
+                    className="absolute inset-y-0 right-0 flex items-center justify-center w-10 text-white bg-black/40 hover:bg-black/60 transition-colors rounded-r-xl"
+                    aria-label="Sonraki fotoğraf"
+                  >
+                    ›
+                  </button>
+                </>
+              )}
+
+              <button
+                type="button"
+                onClick={() => setActiveImageIndex(null)}
+                className="absolute top-2 right-2 bg-black/50 text-white rounded-full w-8 h-8 flex items-center justify-center text-lg"
+                aria-label="Fotoğrafı kapat"
+              >
+                ×
+              </button>
+
+              <div className="absolute bottom-2 right-2 text-xs bg-black/50 text-white px-2 py-1 rounded-full">
+                {activeImageIndex + 1}/{totalImages}
+              </div>
+            </div>
+          )}
+
+          <div className="mt-3 overflow-x-auto flex gap-2">
+            {processedImages.map((img, idx) => {
+              const isActive = viewerOpen && activeImageIndex === idx;
+              return (
+                <button
+                  type="button"
+                  key={img.sanitized + idx}
+                  onClick={() => setActiveImageIndex(idx)}
+                  className={`relative flex-shrink-0 focus:outline-none ${isActive ? 'ring-2 ring-blue-500' : ''}`}
+                >
+                  <img
+                    src={img.displaySrc}
+                    alt={`${venue.name} ${idx + 1}`}
+                    className="h-16 w-24 object-cover rounded-md"
+                    onError={(event) => {
+                      const target = event.currentTarget;
+                      if (target.src !== img.fallback) {
+                        target.src = img.fallback;
+                      }
+                    }}
+                  />
+                </button>
+              );
+            })}
+          </div>
+        </>
       )}
 
       <div className="mt-3 flex items-center justify-between gap-2">

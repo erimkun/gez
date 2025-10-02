@@ -43,9 +43,6 @@ const CategoryPanel: React.FC = () => {
     return `rgba(${r}, ${g}, ${b}, ${alpha})`;
   };
 
-  const doga = CATEGORIES.find(c => c.id === 'doga') || { color: '#96CEB4' };
-  const dogaTextColor = contrastColor(doga.color);
-
   const handleCategorySelect = (categoryId: string) => {
     if (selectedCategory === categoryId) {
       setSelectedCategory(null);
@@ -84,18 +81,18 @@ const CategoryPanel: React.FC = () => {
                 `}
                 style={{
                   backgroundColor: selectedCategory === category.id
-                    ? rgba(category.color, 0.32)
-                    : rgba(category.color, 0.12),
+                    ? rgba(category.color, 0.55)
+                    : rgba(category.color, 0.22),
                   boxShadow: selectedCategory === category.id
-                    ? `0 0 20px ${rgba(category.color, 0.25)}`
-                    : 'none',
+                    ? `0 14px 28px ${rgba(category.color, 0.45)}`
+                    : `0 6px 16px ${rgba(category.color, 0.18)}`,
                   color: contrastColor(category.color),
                   textShadow: selectedCategory === category.id
-                    ? '0 2px 6px rgba(0,0,0,0.55)'
-                    : '0 1px 3px rgba(0,0,0,0.45)',
+                    ? '0 3px 8px rgba(0,0,0,0.55)'
+                    : '0 2px 5px rgba(0,0,0,0.35)',
                   borderColor: selectedCategory === category.id
                     ? rgba(category.color, 0.95)
-                    : rgba(category.color, 0.6),
+                    : rgba(category.color, 0.55),
                   borderWidth: selectedCategory === category.id ? '2px' : '1px',
                   borderStyle: 'solid'
                 }}
@@ -103,7 +100,7 @@ const CategoryPanel: React.FC = () => {
                 <span className="text-2xl mb-1 font-bold">{category.icon}</span>
                 <span
                   className="text-sm font-semibold"
-                  style={{ color: expandedCategory ? contrastColor(category.color) : dogaTextColor }}
+                  style={{ color: contrastColor(category.color) }}
                 >
                   {category.name}
                 </span>

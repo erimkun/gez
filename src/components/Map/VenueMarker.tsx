@@ -1,4 +1,5 @@
-import { Marker, Popup } from 'react-leaflet';
+import { memo, useMemo } from 'react';
+import { Marker, Popup, useMap } from 'react-leaflet';
 import L from 'leaflet';
 import type { Venue } from '../../types/venue.ts';
 import VenuePopup from '../UI/VenuePopup';
@@ -92,11 +93,19 @@ interface Props {
   isSelected?: boolean;
 }
 
-const VenueMarker: React.FC<Props> = ({ venue, onClick, isSelected }) => {
-  const customIcon = createCustomIcon(venue.category, Boolean(isSelected));
+const VenueMarkerComponent: React.FC<Props> = ({ venue, onClick, isSelected }) => {
+  const map = useMap();
+  const customIcon = useMemo(
+    () => createCustomIcon(venue.category, Boolean(isSelected)),
+    [venue.category, isSelected]
+  );
 
   const handleClick = () => {
     onClick?.(venue);
+  };
+
+  const handleClose = () => {
+    map.closePopup();
   };
 
   return (
@@ -111,13 +120,19 @@ const VenueMarker: React.FC<Props> = ({ venue, onClick, isSelected }) => {
       <Popup>
         <VenuePopup
           venue={venue}
-          onClose={() => {
-            // noop for now; parent components manage selection
-          }}
+          onClose={handleClose}
         />
       </Popup>
     </Marker>
   );
 };
+
+const VenueMarker = memo(
+  VenueMarkerComponent,
+  (prev, next) =>
+    prev.venue.id === next.venue.id &&
+    prev.isSelected === next.isSelected &&
+    prev.onClick === next.onClick
+);
 
 export default VenueMarker;
